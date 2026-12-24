@@ -4291,6 +4291,7 @@ window.BmSearchDefaults = (() => {
       </div>`;
   }
   const rankingSorts=[['wins','勝利数'],['rate','勝率'],['total','試合数']];
+  const MATCH_RATING_MIN_GAMES=10;
   const rankingPanelSorts=[...rankingSorts,['matchRating','レート']];
   const rankingPeriods=[['all','すべての期間'],['30','直近30日'],['month','今月'],['year','今年']];
   // The rating exists ONLY inside the battle ranking. A beetle's strength at the
@@ -4341,8 +4342,8 @@ window.BmSearchDefaults = (() => {
       const base=candidates
         .map(r=>({r,s:stats.byId[r.id],matchRating:ratingById.get(r.id)}))
         .filter(entry=>entry.s && entry.s.total>0);
-      const decided=base.filter(entry=>entry.matchRating.games>=5);
-      const pending=base.filter(entry=>entry.matchRating.games<5);
+      const decided=base.filter(entry=>entry.matchRating.games>=MATCH_RATING_MIN_GAMES);
+      const pending=base.filter(entry=>entry.matchRating.games<MATCH_RATING_MIN_GAMES);
       decided.sort((a,b)=>(ui.rankingOrder==='asc'?a.matchRating.points-b.matchRating.points:b.matchRating.points-a.matchRating.points)
         ||b.s.wins-a.s.wins||b.s.total-a.s.total||label(a.r).localeCompare(label(b.r),'ja')||a.r.id.localeCompare(b.r.id));
       let place=1;
@@ -4399,10 +4400,10 @@ window.BmSearchDefaults = (() => {
       const metric=isRating?(waiting?'未算定':nf(Math.round(matchRating.points))):ui.rankingSort==='rate'?rate+'%':ui.rankingSort==='total'?nf(s.total)+'試合':nf(s.wins)+'勝';
       const placeMarkup=waiting?'<span class="ranking-place ranking-unrated-place">—</span>':`<span class="ranking-place place-${Math.min(rank,4)}">${nf(rank)}<small>位</small></span>`;
       const unknown=isRating&&matchRating.pendingGames>0;
-      const infoLabel=isRating?(waiting?`、計算対象${matchRating.games}/5戦で未算定`:`、${Math.round(matchRating.points)}ポイント`):'';
-      const finalLine=waiting?(unknown?`計算対象 ${matchRating.games} / 5戦 · 強さ未設定の試合 ${matchRating.pendingGames}件`:`計算対象 ${matchRating.games} / 5戦 · あと${5-matchRating.games}戦`):`${nf(s.total)}試合 · ${rate}%`;
+      const infoLabel=isRating?(waiting?`、計算対象${matchRating.games}/${MATCH_RATING_MIN_GAMES}戦で未算定`:`、${Math.round(matchRating.points)}ポイント`):'';
+      const finalLine=waiting?(unknown?`計算対象 ${matchRating.games} / ${MATCH_RATING_MIN_GAMES}戦 · 強さ未設定の試合 ${matchRating.pendingGames}件`:`計算対象 ${matchRating.games} / ${MATCH_RATING_MIN_GAMES}戦 · あと${MATCH_RATING_MIN_GAMES-matchRating.games}戦`):`${nf(s.total)}試合 · ${rate}%`;
       return `<button type="button" class="ranking-row ${waiting?'ranking-awaiting':''}" data-action="profile" data-id="${esc(r.id)}" aria-label="${esc((rank===null?'順位未算定':rank+'位')+' '+label(r)+infoLabel+'、'+s.wins+'勝 '+s.losses+'敗、勝率 '+rate+'%。詳細戦績を見る')}">${placeMarkup}${avatar(r)}<span class="ranking-person"><strong>${esc(label(r))}</strong><small>${esc(r.species)}</small></span><span class="ranking-score"><strong>${metric}</strong><small><b class="win-mark">${nf(s.wins)}勝</b> <b class="lose-mark">${nf(s.losses)}敗</b></small><small>${finalLine}</small></span></button>`;
-    }).join('')}</div>`:`<div class="no-records ranking-empty">${state.matches.length?'条件に合う対戦済みの個体がいません。':'対戦を記録するとランキングが表示されます。'}</div>`)}<p class="chart-foot">${isRating?'対戦時の強さを基準に、相手との勝敗を補正した実力評価です。計算可能な試合が5戦以上で順位を表示。未設定の試合は双方とも計算保留です。':'未対戦の個体は対象外。外部個体も含みます。'}</p>`;
+    }).join('')}</div>`:`<div class="no-records ranking-empty">${state.matches.length?'条件に合う対戦済みの個体がいません。':'対戦を記録するとランキングが表示されます。'}</div>`)}<p class="chart-foot">${isRating?`対戦時の強さと勝敗から実力を評価します。両者の強さが確定した試合が${MATCH_RATING_MIN_GAMES}戦以上になると、レートと順位を表示します。`:'未対戦の個体は対象外。外部個体も含みます。'}</p>`;
   }
   function renderOutcomeBreakdowns(individualId,matches,scope='all'){
     const breakdown=C.methodBreakdown(state,individualId,matches);
@@ -5371,8 +5372,8 @@ function bindIndividualPeeks() {
           <p class="rating-guide-secondary">旧版が未設定を自動的に5として保存した記録は、実際の5との区別ができないため、保存済みの数値を維持します。</p>
         </section>
         <section>
-          <h3>5試合目から表示</h3>
-          <p>両者の強さが確定した試合が<strong>5試合以上</strong>になると、レートと順位を公開します。計算できない試合は5試合に数えません。最初の4試合も5試合目からまとめて反映します。</p>
+          <h3>${MATCH_RATING_MIN_GAMES}試合目から表示</h3>
+          <p>両者の強さが確定した試合が<strong>${MATCH_RATING_MIN_GAMES}試合</strong>に達すると、最初の${MATCH_RATING_MIN_GAMES-1}試合も含めてレートを計算し、順位とともに表示します。どちらかの強さが未設定の試合は数えません。</p>
         </section>
         <section>
           <h3>集計・更新・バックアップ</h3>
@@ -5381,7 +5382,7 @@ function bindIndividualPeeks() {
             <li>試合の編集・削除や、強さの初回登録後は計算し直します。</li>
             <li>各試合に保存した<strong>対戦当時の強さ</strong>を使用します。</li>
             <li>レート値自体は保存せず、統合バックアップ内の個体情報・戦績・対戦時の強さから再現します。</li>
-            <li>5試合未満は「未算定」と表示します。強さ未設定の試合は両者とも保留します。</li>
+            <li>計算対象が${MATCH_RATING_MIN_GAMES}試合未満の個体は「未算定」と表示します。強さ未設定の試合は両者とも保留します。</li>
             <li>種類・状態の絞り込みは表示対象のみを変更し、計算は全試合を使います。</li>
           </ul>
         </section>
